@@ -1,0 +1,61 @@
+# タグ(v7.3 など)を push するとビルドし､jar を Releases に登録する
+# この設定が入る前のコミットに付けたタグは､Actions の画面からタグ名を指定して実行する
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: ビルドするタグ (例 v7.2)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build
+        run: mvn -B package
+
+      - name: Check version
+        run: |
+          JAR="target/FastUseUtils-${TAG#v}.jar"
+          if [ ! -f "$JAR" ]; then
+            echo "::error::タグ $TAG と pom.xml の version が一致しません"
+            ls target/*.jar
+            exit 1
+          fi
+          echo "JAR=$JAR" >> "$GITHUB_ENV"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$JAR" --clobber
+            gh release edit "$TAG" --draft=false
+          else
+            gh release create "$TAG" "$JAR" --verify-tag --title "$TAG" --generate-notes
+          fi
