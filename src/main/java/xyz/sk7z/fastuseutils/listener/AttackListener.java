@@ -3,6 +3,8 @@ package xyz.sk7z.fastuseutils.listener;
 import jp.minecraftuser.ecoframework.ListenerFrame;
 import jp.minecraftuser.ecoframework.PluginFrame;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -14,8 +16,16 @@ import xyz.sk7z.fastuseutils.Lag;
 
 import xyz.sk7z.fastuseutils.player_options.PlayerAttackOptions;
 
+import java.util.UUID;
+
 
 public class AttackListener extends ListenerFrame {
+    //TPS低下時に攻撃速度へ掛ける補正の識別子
+    private static final UUID MODIFIER_ID = UUID.fromString("5d0c6b0e-6f0a-4c39-9a53-0f6a3f1c7e24");
+    private static final String MODIFIER_NAME = "fastuseutils_attack_speed";
+    //倍率の上限(剣の攻撃速度 1.6 が 7.6 になる値)
+    private static final double MAX_RATE = 4.75;
+
     private FastUseUtils plg;
 
     public AttackListener(PluginFrame plg_, String name_) {
@@ -33,48 +43,46 @@ public class AttackListener extends ListenerFrame {
         PlayerAttackOptions playerAttackOptions = plg.getPlayerValues(player).getPlayerAttackOptions();
 
         if (playerAttackOptions.isEnabled()) {
-            final double DEFAULT_SWORD_ATTACK_SPEED = 1.6;
-            final double DEFAULT_PLAYER_ATTACK_SPEED = 4;
-            double player_attack_speed = (DEFAULT_SWORD_ATTACK_SPEED * (20f / Lag.getTPS())) + DEFAULT_PLAYER_ATTACK_SPEED - DEFAULT_SWORD_ATTACK_SPEED;
             /*
-            1.6*(20/tps)+(4-1.6)
-            TPS20のとき
-
-             = 1.6(20/tps)+2.4
-             = 1.6 * 1 + 2.4
-             = 4 (プレイヤー攻撃速度)
-             4 - (4 - 1.6)
-             = 4 - 2.4
-             = 1.6(剣の攻撃速度
-
-             TPS10のとき
-             = 1.6(20/tps)+2.4
-             = 1.6 (20/10) + 2.4
-             = 1.6 * 2 + 2.4
-             = 5.6 (プレイヤー攻撃速度)
-             5.6 - (4 - 1.6)
-             = 5.6 - 2.4
-             = 3.2(剣の攻撃速度
+            武器の補正を含めた攻撃速度全体に､TPSの低下分(20/TPS)を掛ける
+            TPS10のとき
+             剣    1.6 -> 3.2
+             メイス 0.6 -> 1.2
             */
-
-            player_attack_speed = Math.max(player_attack_speed, 4);//最低は4(20TPS)
-            player_attack_speed = Math.min(player_attack_speed, 10);//最大は20(5TPS)
-            player.getAttribute(Attribute.GENERIC_ATTACK_SPEED).setBaseValue(player_attack_speed);
+            setAttackSpeedRate(player, 20 / Lag.getTPS());
         } else {
-            player.getAttribute(Attribute.GENERIC_ATTACK_SPEED).setBaseValue(4);
+            setAttackSpeedRate(player, 1);
         }
     }
 
     @EventHandler(priority = EventPriority.LOW)
     public void playerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        //旧バージョンが変更した基本値が保存されている場合があるため戻す
         player.getAttribute(Attribute.GENERIC_ATTACK_SPEED).setBaseValue(4);
+        setAttackSpeedRate(player, 1);
     }
 
 
     @EventHandler(priority = EventPriority.LOW)
     public void playerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        player.getAttribute(Attribute.GENERIC_ATTACK_SPEED).setBaseValue(4);
+        setAttackSpeedRate(player, 1);
+    }
+
+    /**
+     * 攻撃速度の倍率を設定する
+     *
+     * @param player 対象プレイヤー
+     * @param rate   倍率(1以下の場合は補正を外す)
+     */
+    private void setAttackSpeedRate(Player player, double rate) {
+        AttributeInstance attackSpeed = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
+        double amount = Math.min(rate, MAX_RATE) - 1;
+        AttributeModifier modifier = new AttributeModifier(MODIFIER_ID, MODIFIER_NAME, amount, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
+        attackSpeed.removeModifier(modifier);
+        if (amount > 0) {
+            attackSpeed.addModifier(modifier);
+        }
     }
 }
