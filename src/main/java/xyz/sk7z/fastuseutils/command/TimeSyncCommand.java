@@ -66,6 +66,7 @@ public class TimeSyncCommand extends CommandFrame {
             }
             TimeSync.setEnabled(enabled);
             Utl.sendPluginMessage(plg, sender, "設定を変更しました" + "TimeSync" + ":" + TimeSync.isEnabled());
+            Utl.sendPluginMessage(plg, sender, "一時的な変更です｡常に切り替える場合は config.yml を変更してください");
         }
         return true;
     }

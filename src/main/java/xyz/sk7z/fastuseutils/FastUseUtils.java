@@ -29,20 +29,21 @@ public class FastUseUtils extends PluginFrame {
 
         //時刻同期処理
         ConfigFrame conf = getDefaultConfig();
-        //スケジューラーで定期的に時刻同期
-        if (conf.getBoolean("time_sync.enable")) {
-            Bukkit.getServer().getScheduler().scheduleSyncRepeatingTask(this, new TimeSync(this), 100L, 5L);
-        }else{
-            //サーバー初期化時のみ時刻同期
-            if(conf.getBoolean("time_sync_init.enable")) {
-                new TimeSync(this).run();
-            }
+        boolean timeSyncEnabled = conf.getBoolean("time_sync.enable");
+        TimeSync timeSync = new TimeSync(this);
+        //サーバー初期化時のみ時刻同期
+        if (!timeSyncEnabled && conf.getBoolean("time_sync_init.enable")) {
+            timeSync.sync();
         }
-
+        //スケジューラーで定期的に時刻同期(コマンドで一時的に切り替えられるよう､無効でも登録しておく)
+        TimeSync.setEnabled(timeSyncEnabled);
+        Bukkit.getServer().getScheduler().scheduleSyncRepeatingTask(this, timeSync, 100L, 5L);
     }
 
     @Override
     public void onDisable() {
+        //停止時は退出イベントが届かず､補正がプレイヤーデータに保存されてしまうため外しておく
+        Bukkit.getOnlinePlayers().forEach(AttackListener::resetAttackSpeed);
         disable();
         getLogger().info(getName() + " Disable");
     }
