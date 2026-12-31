@@ -71,12 +71,21 @@ public class AttackListener extends ListenerFrame {
     }
 
     /**
+     * 攻撃速度の補正を外す
+     *
+     * @param player 対象プレイヤー
+     */
+    public static void resetAttackSpeed(Player player) {
+        setAttackSpeedRate(player, 1);
+    }
+
+    /**
      * 攻撃速度の倍率を設定する
      *
      * @param player 対象プレイヤー
      * @param rate   倍率(1以下の場合は補正を外す)
      */
-    private void setAttackSpeedRate(Player player, double rate) {
+    private static void setAttackSpeedRate(Player player, double rate) {
         AttributeInstance attackSpeed = player.getAttribute(Attribute.GENERIC_ATTACK_SPEED);
         double amount = Math.min(rate, MAX_RATE) - 1;
         AttributeModifier modifier = new AttributeModifier(MODIFIER_ID, MODIFIER_NAME, amount, AttributeModifier.Operation.MULTIPLY_SCALAR_1);

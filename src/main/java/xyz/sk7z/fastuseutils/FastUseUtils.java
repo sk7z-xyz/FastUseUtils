@@ -42,6 +42,8 @@ public class FastUseUtils extends PluginFrame {
 
     @Override
     public void onDisable() {
+        //停止時は退出イベントが届かず､補正がプレイヤーデータに保存されてしまうため外しておく
+        Bukkit.getOnlinePlayers().forEach(AttackListener::resetAttackSpeed);
         disable();
         getLogger().info(getName() + " Disable");
     }
